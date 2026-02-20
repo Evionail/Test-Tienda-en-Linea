@@ -1,0 +1,609 @@
+import React, { useState, createContext, useContext, useEffect } from 'react';
+import { 
+  ShoppingCart, Package, Plus, Trash2, Edit2, 
+  ChevronUp, ChevronDown, LogOut, Upload, X, 
+  Image as ImageIcon, Lock, User
+} from 'lucide-react';
+
+// ==========================================
+// 1. CONTEXTO DE LA APLICACIÓN (Estado Global)
+// ==========================================
+const StoreContext = createContext();
+
+const initialProducts = [
+  {
+    id: '1',
+    name: 'Camiseta de Algodón Premium',
+    description: 'Camiseta básica de alta calidad, perfecta para el día a día.',
+    price: 25.00,
+    image: 'https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?auto=format&fit=crop&w=500&q=80'
+  },
+  {
+    id: '2',
+    name: 'Zapatillas Urbanas',
+    description: 'Comodidad y estilo para caminar por la ciudad.',
+    price: 89.99,
+    image: 'https://images.unsplash.com/photo-1542291026-7eec264c27ff?auto=format&fit=crop&w=500&q=80'
+  },
+  {
+    id: '3',
+    name: 'Reloj Minimalista',
+    description: 'Elegante reloj con correa de cuero negro.',
+    price: 120.50,
+    image: 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&w=500&q=80'
+  }
+];
+
+export const StoreProvider = ({ children }) => {
+  const [products, setProducts] = useState(initialProducts);
+  const [cart, setCart] = useState([]);
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [currentView, setCurrentView] = useState('store'); // 'store', 'login', 'admin'
+
+  const addToCart = (product) => {
+    setCart([...cart, product]);
+  };
+
+  const removeFromCart = (indexToRemove) => {
+    setCart(cart.filter((_, index) => index !== indexToRemove));
+  };
+
+  // Funciones de Admin
+  const addProduct = (product) => {
+    setProducts([...products, { ...product, id: Date.now().toString() }]);
+  };
+
+  const updateProduct = (updatedProduct) => {
+    setProducts(products.map(p => p.id === updatedProduct.id ? updatedProduct : p));
+  };
+
+  const deleteProduct = (id) => {
+    setProducts(products.filter(p => p.id !== id));
+  };
+
+  const moveProduct = (index, direction) => {
+    if ((direction === -1 && index === 0) || (direction === 1 && index === products.length - 1)) return;
+    const newProducts = [...products];
+    const temp = newProducts[index];
+    newProducts[index] = newProducts[index + direction];
+    newProducts[index + direction] = temp;
+    setProducts(newProducts);
+  };
+
+  return (
+    <StoreContext.Provider value={{
+      products, cart, isAdmin, currentView,
+      setProducts, addToCart, removeFromCart, setIsAdmin, setCurrentView,
+      addProduct, updateProduct, deleteProduct, moveProduct
+    }}>
+      {children}
+    </StoreContext.Provider>
+  );
+};
+
+// ==========================================
+// 2. COMPONENTES DE LA TIENDA PÚBLICA
+// ==========================================
+const Navbar = () => {
+  const { cart, currentView, setCurrentView, isAdmin, setIsAdmin } = useContext(StoreContext);
+  const [isCartOpen, setIsCartOpen] = useState(false);
+
+  // Reemplaza esto con tu número de WhatsApp real. 
+  // Debe incluir el código de país sin el símbolo '+'. Ejemplo (El Salvador): 50370000000
+  const WHATSAPP_NUMBER = '50379064429'; 
+
+  const handleWhatsAppCheckout = () => {
+    if (cart.length === 0) return;
+
+    let message = "👋 ¡Hola! Me gustaría hacer el siguiente pedido:\n\n";
+    
+    // Listar productos
+    cart.forEach((item, index) => {
+      message += `▪️ ${item.name} - $${item.price.toFixed(2)}\n`;
+    });
+    
+    // Calcular total
+    const total = cart.reduce((sum, item) => sum + item.price, 0);
+    message += `\n*Total a pagar: $${total.toFixed(2)}*\n\n¡Quedo a la espera de la confirmación!`;
+
+    // Codificar el texto para que sea una URL válida y abrir WhatsApp
+    const encodedMessage = encodeURIComponent(message);
+    const url = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodedMessage}`;
+    
+    window.open(url, '_blank');
+  };
+
+  return (
+    <nav className="bg-white shadow-sm sticky top-0 z-40">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+        <div 
+          className="flex items-center space-x-2 cursor-pointer" 
+          onClick={() => setCurrentView('store')}
+        >
+          <Package className="h-8 w-8 text-indigo-600" />
+          <span className="font-bold text-xl text-gray-900">MiTienda</span>
+        </div>
+
+        <div className="flex items-center space-x-4">
+          {currentView !== 'store' ? (
+            <button 
+              onClick={() => setCurrentView('store')}
+              className="text-gray-600 hover:text-indigo-600 font-medium transition-colors"
+            >
+              Ver Tienda
+            </button>
+          ) : null}
+
+          {isAdmin && currentView !== 'admin' ? (
+            <button 
+              onClick={() => setCurrentView('admin')}
+              className="text-indigo-600 hover:text-indigo-800 font-medium transition-colors"
+            >
+              Panel Admin
+            </button>
+          ) : null}
+
+          {!isAdmin && currentView === 'store' && (
+             <button 
+              onClick={() => setCurrentView('login')}
+              className="text-gray-500 hover:text-gray-900 text-sm"
+            >
+              Admin
+            </button>
+          )}
+
+          {isAdmin && currentView === 'admin' && (
+            <button 
+              onClick={() => { setIsAdmin(false); setCurrentView('store'); }}
+              className="flex items-center text-red-500 hover:text-red-700 font-medium transition-colors"
+            >
+              <LogOut className="h-4 w-4 mr-1" /> Salir
+            </button>
+          )}
+
+          {currentView === 'store' && (
+            <div className="relative">
+              <button 
+                onClick={() => setIsCartOpen(!isCartOpen)}
+                className="p-2 bg-gray-100 rounded-full hover:bg-gray-200 transition-colors relative"
+              >
+                <ShoppingCart className="h-5 w-5 text-gray-700" />
+                {cart.length > 0 && (
+                  <span className="absolute -top-1 -right-1 bg-red-500 text-white text-xs font-bold rounded-full h-5 w-5 flex items-center justify-center">
+                    {cart.length}
+                  </span>
+                )}
+              </button>
+
+              {/* Mini Carrito Desplegable */}
+              {isCartOpen && (
+                <div className="absolute right-0 mt-2 w-72 bg-white rounded-xl shadow-2xl border border-gray-100 p-4 z-50">
+                  <div className="flex justify-between items-center mb-4">
+                    <h3 className="font-bold text-gray-900">Tu Carrito</h3>
+                    <button onClick={() => setIsCartOpen(false)}><X className="h-4 w-4 text-gray-400" /></button>
+                  </div>
+                  {cart.length === 0 ? (
+                    <p className="text-gray-500 text-sm text-center py-4">El carrito está vacío</p>
+                  ) : (
+                    <div className="space-y-3 max-h-60 overflow-y-auto">
+                      {cart.map((item, idx) => (
+                        <div key={idx} className="flex justify-between items-center text-sm">
+                          <span className="truncate w-3/4">{item.name}</span>
+                          <div className="flex items-center">
+                            <span className="font-medium mr-2">${item.price.toFixed(2)}</span>
+                            <button onClick={() => removeFromCart(idx)} className="text-red-500 hover:text-red-700">
+                              <X className="h-4 w-4" />
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                      <div className="pt-3 border-t font-bold flex justify-between">
+                        <span>Total:</span>
+                        <span>${cart.reduce((sum, item) => sum + item.price, 0).toFixed(2)}</span>
+                      </div>
+                      <button 
+                        onClick={handleWhatsAppCheckout}
+                        className="w-full bg-[#25D366] text-white rounded-lg py-2 mt-2 hover:bg-[#128C7E] transition font-medium flex justify-center items-center"
+                      >
+                        Pedir por WhatsApp
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+    </nav>
+  );
+};
+
+const StoreFront = () => {
+  const { products, addToCart } = useContext(StoreContext);
+
+  return (
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+      <div className="mb-10 text-center">
+        <h1 className="text-4xl font-extrabold text-gray-900 mb-4">Nuestra Colección</h1>
+        <p className="text-lg text-gray-500">Descubre los mejores productos seleccionados para ti.</p>
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8">
+        {products.map(product => (
+          <div key={product.id} className="bg-white rounded-2xl shadow-sm hover:shadow-xl transition-shadow duration-300 overflow-hidden border border-gray-100 flex flex-col">
+            <div className="h-64 w-full bg-gray-100 relative group overflow-hidden">
+              {product.image ? (
+                <img 
+                  src={product.image} 
+                  alt={product.name} 
+                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                />
+              ) : (
+                <div className="w-full h-full flex items-center justify-center text-gray-400">
+                  <ImageIcon className="h-12 w-12" />
+                </div>
+              )}
+            </div>
+            <div className="p-6 flex flex-col flex-grow">
+              <div className="flex justify-between items-start mb-2">
+                <h3 className="text-lg font-bold text-gray-900 leading-tight">{product.name}</h3>
+                <span className="text-lg font-black text-indigo-600">${product.price.toFixed(2)}</span>
+              </div>
+              <p className="text-gray-500 text-sm mb-6 flex-grow">{product.description}</p>
+              <button 
+                onClick={() => addToCart(product)}
+                className="w-full bg-gray-900 hover:bg-gray-800 text-white font-medium py-3 rounded-xl flex items-center justify-center transition-colors"
+              >
+                <ShoppingCart className="h-4 w-4 mr-2" /> Agregar al carrito
+              </button>
+            </div>
+          </div>
+        ))}
+        {products.length === 0 && (
+          <div className="col-span-full text-center py-20 text-gray-500">
+            No hay productos disponibles por el momento.
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
+
+// ==========================================
+// 3. COMPONENTES DE ADMINISTRACIÓN
+// ==========================================
+const AdminLogin = () => {
+  const { setIsAdmin, setCurrentView } = useContext(StoreContext);
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState('');
+
+  const handleLogin = (e) => {
+    e.preventDefault();
+    if (username === 'admin' && password === 'admin') {
+      setIsAdmin(true);
+      setCurrentView('admin');
+    } else {
+      setError('Credenciales incorrectas (Usa admin / admin)');
+    }
+  };
+
+  return (
+    <div className="min-h-[80vh] flex items-center justify-center px-4">
+      <div className="max-w-md w-full bg-white rounded-3xl shadow-xl p-8 border border-gray-100">
+        <div className="text-center mb-8">
+          <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-indigo-100 text-indigo-600 mb-4">
+            <Lock className="h-8 w-8" />
+          </div>
+          <h2 className="text-2xl font-bold text-gray-900">Acceso Administrativo</h2>
+          <p className="text-gray-500 text-sm mt-2">Ingresa tus credenciales para gestionar la tienda</p>
+        </div>
+
+        <form onSubmit={handleLogin} className="space-y-6">
+          {error && <div className="bg-red-50 text-red-600 p-3 rounded-lg text-sm text-center">{error}</div>}
+          
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Usuario</label>
+            <div className="relative">
+              <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                <User className="h-5 w-5 text-gray-400" />
+              </div>
+              <input
+                type="text"
+                className="block w-full pl-10 pr-3 py-3 border border-gray-300 rounded-xl focus:ring-indigo-500 focus:border-indigo-500 outline-none transition-shadow"
+                placeholder="admin"
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Contraseña</label>
+            <div className="relative">
+              <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                <Lock className="h-5 w-5 text-gray-400" />
+              </div>
+              <input
+                type="password"
+                className="block w-full pl-10 pr-3 py-3 border border-gray-300 rounded-xl focus:ring-indigo-500 focus:border-indigo-500 outline-none transition-shadow"
+                placeholder="••••"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+              />
+            </div>
+          </div>
+
+          <button
+            type="submit"
+            className="w-full flex justify-center py-3 px-4 border border-transparent rounded-xl shadow-sm text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 transition-colors"
+          >
+            Ingresar al Panel
+          </button>
+        </form>
+      </div>
+    </div>
+  );
+};
+
+const ProductModal = ({ isOpen, onClose, product, onSave }) => {
+  const [formData, setFormData] = useState({
+    name: '', description: '', price: '', image: ''
+  });
+
+  useEffect(() => {
+    if (product) {
+      setFormData({ ...product, price: product.price.toString() });
+    } else {
+      setFormData({ name: '', description: '', price: '', image: '' });
+    }
+  }, [product, isOpen]);
+
+  const handleImageUpload = (e) => {
+    const file = e.target.files[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        setFormData({ ...formData, image: reader.result });
+      };
+      reader.readAsDataURL(file); // Convierte a base64 para que se mantenga en el navegador
+    }
+  };
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    onSave({
+      ...formData,
+      price: parseFloat(formData.price) || 0
+    });
+    onClose();
+  };
+
+  if (!isOpen) return null;
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50 px-4">
+      <div className="bg-white rounded-3xl shadow-2xl w-full max-w-md overflow-hidden">
+        <div className="px-6 py-4 border-b flex justify-between items-center bg-gray-50">
+          <h3 className="text-xl font-bold text-gray-900">{product ? 'Editar Producto' : 'Nuevo Producto'}</h3>
+          <button onClick={onClose} className="text-gray-400 hover:text-gray-600"><X className="h-6 w-6" /></button>
+        </div>
+        
+        <form onSubmit={handleSubmit} className="p-6 space-y-4">
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Nombre del Producto</label>
+            <input 
+              required
+              type="text" 
+              className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none"
+              value={formData.name}
+              onChange={e => setFormData({...formData, name: e.target.value})}
+            />
+          </div>
+          
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Precio ($)</label>
+            <input 
+              required
+              type="number" 
+              step="0.01"
+              className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none"
+              value={formData.price}
+              onChange={e => setFormData({...formData, price: e.target.value})}
+            />
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Descripción</label>
+            <textarea 
+              required
+              rows="3"
+              className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none resize-none"
+              value={formData.description}
+              onChange={e => setFormData({...formData, description: e.target.value})}
+            ></textarea>
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Imagen del Producto</label>
+            <div className="mt-1 flex justify-center px-6 pt-5 pb-6 border-2 border-gray-300 border-dashed rounded-xl relative overflow-hidden group">
+              {formData.image ? (
+                <>
+                  <img src={formData.image} alt="Preview" className="absolute inset-0 w-full h-full object-cover opacity-50 group-hover:opacity-30 transition-opacity" />
+                  <div className="relative text-center z-10">
+                    <Upload className="mx-auto h-8 w-8 text-indigo-600 mb-2" />
+                    <span className="text-sm font-medium text-indigo-600 bg-white px-2 py-1 rounded">Cambiar imagen</span>
+                  </div>
+                </>
+              ) : (
+                <div className="space-y-1 text-center">
+                  <ImageIcon className="mx-auto h-12 w-12 text-gray-400" />
+                  <div className="flex text-sm text-gray-600 justify-center">
+                    <span className="relative cursor-pointer bg-white rounded-md font-medium text-indigo-600 hover:text-indigo-500 focus-within:outline-none focus-within:ring-2 focus-within:ring-offset-2 focus-within:ring-indigo-500">
+                      Subir un archivo
+                    </span>
+                  </div>
+                  <p className="text-xs text-gray-500">PNG, JPG, GIF hasta 5MB</p>
+                </div>
+              )}
+              <input 
+                type="file" 
+                accept="image/*"
+                className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-20"
+                onChange={handleImageUpload}
+              />
+            </div>
+          </div>
+
+          <div className="pt-4 flex justify-end space-x-3">
+            <button type="button" onClick={onClose} className="px-4 py-2 text-gray-700 hover:bg-gray-100 rounded-lg transition-colors">
+              Cancelar
+            </button>
+            <button type="submit" className="px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-colors shadow-md">
+              Guardar Producto
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+};
+
+const AdminDashboard = () => {
+  const { products, addProduct, updateProduct, deleteProduct, moveProduct } = useContext(StoreContext);
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [editingProduct, setEditingProduct] = useState(null);
+
+  const handleOpenModal = (product = null) => {
+    setEditingProduct(product);
+    setIsModalOpen(true);
+  };
+
+  const handleSave = (productData) => {
+    if (editingProduct) {
+      updateProduct(productData);
+    } else {
+      addProduct(productData);
+    }
+  };
+
+  return (
+    <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+      <div className="flex justify-between items-center mb-8">
+        <div>
+          <h1 className="text-3xl font-bold text-gray-900">Gestión de Productos</h1>
+          <p className="text-gray-500">Añade, edita y ordena el catálogo de tu tienda.</p>
+        </div>
+        <button 
+          onClick={() => handleOpenModal()}
+          className="bg-indigo-600 hover:bg-indigo-700 text-white px-5 py-2.5 rounded-xl font-medium flex items-center transition-colors shadow-sm"
+        >
+          <Plus className="h-5 w-5 mr-2" /> Nuevo Producto
+        </button>
+      </div>
+
+      <div className="bg-white shadow-sm rounded-2xl overflow-hidden border border-gray-200">
+        <ul className="divide-y divide-gray-200">
+          {products.map((product, index) => (
+            <li key={product.id} className="p-4 sm:p-6 hover:bg-gray-50 transition-colors flex flex-col sm:flex-row items-center gap-6">
+              
+              {/* Controles de Orden */}
+              <div className="flex sm:flex-col space-x-2 sm:space-x-0 sm:space-y-1">
+                <button 
+                  onClick={() => moveProduct(index, -1)}
+                  disabled={index === 0}
+                  className={`p-1 rounded-md ${index === 0 ? 'text-gray-300' : 'text-gray-500 hover:bg-gray-200 hover:text-gray-700'}`}
+                >
+                  <ChevronUp className="h-5 w-5" />
+                </button>
+                <button 
+                  onClick={() => moveProduct(index, 1)}
+                  disabled={index === products.length - 1}
+                  className={`p-1 rounded-md ${index === products.length - 1 ? 'text-gray-300' : 'text-gray-500 hover:bg-gray-200 hover:text-gray-700'}`}
+                >
+                  <ChevronDown className="h-5 w-5" />
+                </button>
+              </div>
+
+              {/* Info del producto */}
+              <div className="flex items-center flex-1 w-full gap-4">
+                <div className="h-16 w-16 bg-gray-100 rounded-lg overflow-hidden flex-shrink-0 border">
+                  {product.image ? (
+                    <img src={product.image} alt="" className="h-full w-full object-cover" />
+                  ) : (
+                    <ImageIcon className="h-6 w-6 m-auto mt-5 text-gray-400" />
+                  )}
+                </div>
+                <div className="flex-1 min-w-0">
+                  <h4 className="text-lg font-bold text-gray-900 truncate">{product.name}</h4>
+                  <p className="text-sm text-gray-500 truncate">{product.description}</p>
+                </div>
+                <div className="text-right">
+                  <span className="text-lg font-black text-indigo-600">${product.price.toFixed(2)}</span>
+                </div>
+              </div>
+
+              {/* Acciones */}
+              <div className="flex items-center space-x-3 w-full sm:w-auto justify-end border-t sm:border-t-0 pt-4 sm:pt-0 mt-2 sm:mt-0">
+                <button 
+                  onClick={() => handleOpenModal(product)}
+                  className="p-2 text-blue-600 hover:bg-blue-50 rounded-lg transition-colors flex items-center"
+                >
+                  <Edit2 className="h-5 w-5 sm:mr-1" /> <span className="hidden sm:inline text-sm font-medium">Editar</span>
+                </button>
+                <button 
+                  onClick={() => deleteProduct(product.id)}
+                  className="p-2 text-red-600 hover:bg-red-50 rounded-lg transition-colors flex items-center"
+                >
+                  <Trash2 className="h-5 w-5 sm:mr-1" /> <span className="hidden sm:inline text-sm font-medium">Borrar</span>
+                </button>
+              </div>
+
+            </li>
+          ))}
+          {products.length === 0 && (
+             <div className="p-12 text-center text-gray-500 flex flex-col items-center">
+               <Package className="h-12 w-12 text-gray-300 mb-3" />
+               <p>No tienes productos registrados.</p>
+               <p className="text-sm mt-1">Haz clic en "Nuevo Producto" para empezar.</p>
+             </div>
+          )}
+        </ul>
+      </div>
+
+      <ProductModal 
+        isOpen={isModalOpen} 
+        onClose={() => setIsModalOpen(false)} 
+        product={editingProduct}
+        onSave={handleSave}
+      />
+    </div>
+  );
+};
+
+// ==========================================
+// 4. COMPONENTE PRINCIPAL (Ruteador Básico)
+// ==========================================
+const AppContent = () => {
+  const { currentView } = useContext(StoreContext);
+
+  return (
+    <div className="min-h-screen bg-gray-50 font-sans text-gray-900">
+      <Navbar />
+      <main>
+        {currentView === 'store' && <StoreFront />}
+        {currentView === 'login' && <AdminLogin />}
+        {currentView === 'admin' && <AdminDashboard />}
+      </main>
+    </div>
+  );
+};
+
+export default function App() {
+  return (
+    <StoreProvider>
+      <AppContent />
+    </StoreProvider>
+  );
+}
